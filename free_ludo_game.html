@@ -1,0 +1,167 @@
+<!-- Updated: Free Ludo Game with Full Ludo Rules + Win Ranking -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Free Ludo Demo — Full Rules + Rankings</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--accent:#2b6cb0}
+  body{font-family:Inter,system-ui,Segoe UI,Arial;margin:0;background:var(--bg);display:flex;align-items:center;justify-content:center;height:100vh}
+  .app{width:980px;background:var(--card);box-shadow:0 10px 30px rgba(20,20,40,0.06);border-radius:14px;padding:18px;display:grid;grid-template-columns:420px 1fr;gap:18px}
+  .board{background:linear-gradient(180deg,#fff,#f8fbff);border-radius:10px;padding:12px}
+  .track{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+  .cell{width:36px;height:36px;background:#e9eef8;border-radius:6px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;font-size:12px;position:relative}
+  .start{background:#fff3cd}
+  .goal{background:#c3f4d0}
+  .safe{background:#d0eaff}
+  .token{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;margin:1px;cursor:pointer}
+  .p1{background:#e53e3e}
+  .p2{background:#3182ce}
+  button{padding:8px 12px;border-radius:8px;border:0;background:var(--accent);color:white;cursor:pointer}
+  .muted{background:transparent;color:#444;border:1px solid #e6eefc}
+  .panel{background:linear-gradient(180deg,#ffffff,#fbfdff);padding:10px;border-radius:10px}
+  .small{font-size:13px;color:#555}
+</style>
+</head>
+<body>
+  <div class="app">
+    <div>
+      <div class="panel board">
+        <h3 style="margin:0 0 8px 0">Ludo — Full Rules + Rankings</h3>
+        <div class="track" id="track"></div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Turn</div>
+            <div id="turnDisplay" style="font-weight:700">Player 1</div>
+          </div>
+          <div>
+            <div class="small">Dice</div>
+            <div id="diceVal" style="font-weight:700;font-size:20px">—</div>
+          </div>
+        </div>
+        <div style="height:8px"></div>
+        <div style="display:flex;gap:8px">
+          <button id="rollBtn">Roll Dice</button>
+          <button id="endBtn" class="muted">End Turn</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Game Status</h3>
+      <div id="ranking" class="small">No one finished yet</div>
+      <h3 style="margin-top:16px">Payment Panel</h3>
+      <div class="small">Replace # in buttons with payment links</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <a href="#" target="_blank"><button style="flex:1">Deposit</button></a>
+        <a href="#" target="_blank"><button class="muted" style="flex:1">Withdraw</button></a>
+      </div>
+    </div>
+  </div>
+<script>
+const TRACK_LEN = 28;
+const TOKENS_PER_PLAYER = 4;
+const SAFE_CELLS = [0, 8, 14, 21];
+let cells = [];
+let rankings = [];
+let state = {
+  turn: 1,
+  dice: null,
+  pos: {1: Array(TOKENS_PER_PLAYER).fill(-1), 2: Array(TOKENS_PER_PLAYER).fill(-1)},
+  finished: {1:0, 2:0},
+  rolledSix: false
+};
+
+function createBoard(){
+  const trackEl = document.getElementById('track');
+  trackEl.innerHTML = '';
+  cells = [];
+  for(let i=0;i<TRACK_LEN;i++){
+    const div = document.createElement('div');
+    div.className = 'cell';
+    if(i===TRACK_LEN-1) div.classList.add('goal');
+    if(SAFE_CELLS.includes(i)) div.classList.add('safe');
+    trackEl.appendChild(div);
+    cells.push(div);
+  }
+  render();
+}
+
+function render(){
+  cells.forEach(c=>c.innerHTML='');
+  [1,2].forEach(p=>{
+    state.pos[p].forEach((pos,idx)=>{
+      if(pos>=0){
+        const token = document.createElement('div');
+        token.className = 'token p'+p;
+        token.textContent = idx+1;
+        token.onclick = ()=>onTokenClick(p,idx);
+        cells[pos].appendChild(token);
+      }
+    });
+  });
+  document.getElementById('turnDisplay').textContent = 'Player '+state.turn;
+  document.getElementById('diceVal').textContent = state.dice===null?'—':state.dice;
+  document.getElementById('ranking').textContent = rankings.length ? 'Ranking: '+rankings.join(', ') : 'No one finished yet';
+}
+
+function rollDice(){
+  state.dice = Math.floor(Math.random()*6)+1;
+  state.rolledSix = state.dice===6;
+  render();
+}
+
+function onTokenClick(player, tokenIndex){
+  if(player!==state.turn) return;
+  if(state.dice===null) return;
+
+  let pos = state.pos[player][tokenIndex];
+
+  if(pos===-1){
+    if(state.dice===6){
+      state.pos[player][tokenIndex] = 0;
+      state.dice = null;
+      if(state.rolledSix) return;
+    } else return;
+  } else {
+    let newPos = pos + state.dice;
+    if(newPos >= TRACK_LEN-1){
+      state.pos[player][tokenIndex] = TRACK_LEN-1;
+      state.finished[player]++;
+      if(state.finished[player]===TOKENS_PER_PLAYER && !rankings.includes('Player '+player)){
+        rankings.push('Player '+player);
+        if(rankings.length === 2) alert('Game Over! Final Ranking: '+rankings.join(', '));
+      }
+    } else {
+      let opponent = player===1?2:1;
+      let occupied = state.pos[opponent].findIndex(opPos=>opPos===newPos);
+      if(occupied!==-1 && !SAFE_CELLS.includes(newPos)){
+        state.pos[opponent][occupied] = -1;
+      }
+      state.pos[player][tokenIndex] = newPos;
+    }
+    state.dice = null;
+  }
+  render();
+}
+
+function endTurn(){
+  if(state.rolledSix && state.dice===null){
+    state.rolledSix = false;
+  } else {
+    state.turn = state.turn===1?2:1;
+    state.rolledSix = false;
+  }
+  state.dice = null;
+  render();
+}
+
+document.getElementById('rollBtn').onclick = rollDice;
+document.getElementById('endBtn').onclick = endTurn;
+createBoard();
+</script>
+</body>
+</html>
